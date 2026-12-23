@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>فندق الياسمين | حجز الغرف</title>
+<link href="https://fonts.googleapis.com/css2?family=El+Messiri:wght@600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f7f5;--card:#fff;--ink:#14302b;--muted:#566b66;--main:#0f5c4d;--gold:#e8b84a;--line:#cfddd8;--bad:#a32d2d}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Tajawal,Tahoma,sans-serif;background:var(--bg);color:var(--ink);line-height:1.7}
+h1,h2,h3{font-family:'El Messiri',Tahoma,serif;line-height:1.4}
+header{background:var(--main);color:#fff;padding:56px 20px;text-align:center;border-bottom:8px solid var(--gold);border-radius:0 0 50% 50%/0 0 36px 36px}
+header h1{font-size:2.4rem}
+main{max-width:860px;margin:auto;padding:28px 16px}
+h2{margin:20px 0 14px}
+.room{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:12px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.room p{color:var(--muted)}
+button{font:inherit;font-weight:700;background:var(--main);color:#fff;border:0;border-radius:10px;padding:10px 22px;cursor:pointer}
+form{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+label{display:grid;gap:4px;font-weight:500}
+input,select{font:inherit;width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.full{grid-column:1/-1}
+#total{font-weight:700;font-size:1.15rem}
+#msg{font-weight:700;white-space:pre-line}
+#msg.bad{color:var(--bad)}
+#msg.ok{color:var(--main)}
+footer{text-align:center;color:var(--muted);padding:20px}
+</style>
+</head>
+<body>
+<header>
+  <h1>فندق الياسمين</h1>
+  <p>اختر غرفتك وأرسل طلب الحجز، بدون أي دفع.</p>
+</header>
+
+<main>
+  <h2>الغرف</h2>
+  <div id="rooms"></div>
+
+  <h2 id="booking">طلب الحجز</h2>
+  <form id="form">
+    <label class="full">الغرفة<select id="room"></select></label>
+    <label>تاريخ الوصول<input type="date" id="checkin" required></label>
+    <label>تاريخ المغادرة<input type="date" id="checkout" required></label>
+    <label>عدد الأشخاص<input type="number" id="guests" min="1" value="1" required></label>
+    <label>الاسم الكامل<input type="text" id="name" required></label>
+    <label class="full">رقم الهاتف<input type="tel" id="phone" required></label>
+    <p class="full" id="total"></p>
+    <button class="full" type="submit">أرسل طلب الحجز</button>
+    <p class="full" id="msg" role="status"></p>
+  </form>
+</main>
+<footer>موقع تجريبي: الطلبات لا تُرسل إلى أي فندق حقيقي.</footer>
+
+<script>
+// عدّل الغرف والأسعار من هنا
+const ROOMS = [
+  { name: "غرفة مفردة", desc: "سرير واحد وحمام خاص", price: 40, max: 1 },
+  { name: "غرفة مزدوجة", desc: "سرير كبير وإطلالة على المدينة", price: 65, max: 2 },
+  { name: "جناح عائلي", desc: "غرفتان وصالة صغيرة", price: 110, max: 5 }
+];
+
+const $ = id => document.getElementById(id);
+
+function isoDate(d) {
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${m}-${day}`;
+}
+
+function addDays(iso, n) {
+  const d = new Date(iso + "T12:00:00");
+  d.setDate(d.getDate() + n);
+  return isoDate(d);
+}
+
+function nights() {
+  const a = $("checkin").value, b = $("checkout").value;
+  if (!a || !b) return 0;
+  return Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
+}
+
+function update() {
+  const room = ROOMS[$("room").value];
+  $("guests").max = room.max;
+  const n = nights();
+  $("total").textContent = n > 0
+    ? `عدد الليالي: ${n}، المجموع: ${n * room.price}$`
+    : "اختر التاريخين لمعرفة المجموع.";
+}
+
+function show(text, type) {
+  $("msg").textContent = text;
+  $("msg").className = "full " + type;
+}
+
+ROOMS.forEach((r, i) => {
+  $("room").add(new Option(`${r.name} (${r.price}$ لليلة)`, i));
+
+  const card = document.createElement("div");
+  card.className = "room";
+  card.innerHTML = `<div><h3>${r.name}</h3><p>${r.desc}، حتى ${r.max} أشخاص</p><strong>${r.price}$ لليلة</strong></div>`;
+
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.textContent = "احجز هذه الغرفة";
+  btn.onclick = () => {
+    $("room").value = i;
+    show("", "");
+    update();
+    $("booking").scrollIntoView({ behavior: "smooth" });
+  };
+  card.appendChild(btn);
+  $("rooms").appendChild(card);
+});
+
+const today = isoDate(new Date());
+$("checkin").min = today;
+$("checkout").min = addDays(today, 1);
+
+$("checkin").addEventListener("change", () => {
+  const a = $("checkin").value;
+  if (!a) return;
+  $("checkout").min = addDays(a, 1);
+  if ($("checkout").value && $("checkout").value <= a) $("checkout").value = "";
+});
+
+$("form").addEventListener("input", () => { show("", ""); update(); });
+$("form").addEventListener("change", update);
+
+$("form").addEventListener("submit", e => {
+  e.preventDefault();
+  const room = ROOMS[$("room").value];
+  const name = $("name").value.trim();
+  const phone = $("phone").value.trim();
+  const guests = Number($("guests").value);
+  const digits = phone.replace(/[^0-9٠-٩]/g, "");
+
+  if ($("checkin").value < today) return show("تاريخ الوصول لا يمكن أن يكون في الماضي.", "bad");
+  if (nights() < 1) return show("تاريخ المغادرة يجب أن يكون بعد تاريخ الوصول.", "bad");
+  if (!Number.isInteger(guests) || guests < 1 || guests > room.max)
+    return show(`عدد الأشخاص لهذه الغرفة من 1 إلى ${room.max}.`, "bad");
+  if (name.length < 2) return show("اكتب اسمك الكامل.", "bad");
+  if (digits.length < 7) return show("اكتب رقم هاتف صحيح.", "bad");
+
+  const booking = {
+    room: room.name, checkin: $("checkin").value, checkout: $("checkout").value,
+    guests, name, phone, total: nights() * room.price
+  };
+
+  // حفظ تجريبي داخل متصفح الزائر فقط
+  try {
+    const list = JSON.parse(localStorage.getItem("bookings") || "[]");
+    list.push(booking);
+    localStorage.setItem("bookings", JSON.stringify(list));
+  } catch (err) {
+    console.warn("تعذر الحفظ في المتصفح", err);
+  }
+
+  const summary = `تم تسجيل طلبك التجريبي يا ${name}\n${room.name}، من ${booking.checkin} إلى ${booking.checkout}\nالمجموع: ${booking.total}$ (بدون دفع)`;
+  $("form").reset();
+  update();
+  show(summary, "ok");
+});
+
+update();
+</script>
+</body>
+</html>
